@@ -44,6 +44,7 @@ hits.length ? hits.forEach(fail) : ok(`no secret patterns in ${text.length} outp
 // 3. Data consistency
 const games = JSON.parse(readFileSync(join(SRC, "games.json"), "utf8"));
 const ta = JSON.parse(readFileSync(join(SRC, "team_analytics.json"), "utf8"));
+const graceMs = (JSON.parse(readFileSync(join(SRC, "site.json"), "utf8")).tip_grace_minutes ?? 0) * 60000;
 const ids = new Set();
 let bad = 0;
 for (const g of games) {
@@ -55,7 +56,7 @@ for (const g of games) {
     if (g.score && p.correct !== ((p.ph > p.pa) === (g.score.h > g.score.a))) { fail(`game ${g.id} correct flag mismatch`); bad++; }
     if (g.score && Math.abs(p.margin_err - ((g.score.h - g.score.a) - (p.ph - p.pa))) > 0.11) { fail(`game ${g.id} margin error mismatch`); bad++; }
   }
-  if (g.fc?.verification === "verified" && g.tip && !(Date.parse(g.fc.at) < Date.parse(g.tip))) { fail(`game ${g.id} verified but saved after tip`); bad++; }
+  if (g.fc?.verification === "verified" && g.tip && !(Date.parse(g.fc.at) < Date.parse(g.tip) + graceMs)) { fail(`game ${g.id} verified but saved after the tip-off grace window`); bad++; }
 }
 if (!bad) ok(`${games.length} game records: unique ids, orientation, probabilities, grading and timing consistent`);
 

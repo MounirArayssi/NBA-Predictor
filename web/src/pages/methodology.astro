@@ -69,7 +69,7 @@ const features = [
         <p>The pipeline also assigns a High, Medium or Low confidence label based mostly on the size of the projected margin. That label is a rule of thumb, not a tested probability, so this site shows win probabilities instead.</p>
 
         <h2 id="timing">Timing and storage</h2>
-        <p>The daily pipeline saves each forecast with the time it was made. The first forecast saved for a game before tip-off becomes the official one; a rerun can replace it only within the last hour before tip-off. A forecast is never revised after the game.</p>
+        <p>The daily pipeline saves each forecast with the time it was made. The first forecast saved for a game before tip-off becomes the official one; a rerun can replace it only within the last hour before tip-off. Games rarely start at the scheduled time, so "before tip-off" runs until {site.tip_grace_minutes ?? 0} minutes after the scheduled tip. A forecast is never revised after the game.</p>
         <p>Every game on this site has one forecast. Where the daily pipeline saved a forecast for a game, that is the one used ({C.issued} games). Every other game uses the walk-forward forecast described below ({C.walkforward.toLocaleString()} games). Both are graded the same way and counted together in every record. {C.backfill_excluded} forecasts from an older after-the-fact fill, which may have seen information from the games themselves, are left out entirely.</p>
 
         <h2 id="evaluation">Evaluation</h2>

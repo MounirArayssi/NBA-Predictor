@@ -260,9 +260,9 @@ def step_check_previous_games_final(retries=2):
             + ". Their forecasts would miss that game (Elo, rest, rolling stats).")
 
 
-def step_predict():
+def step_predict(prediction_date=None):
     from model.predict import predict_todays_games
-    predictions = predict_todays_games()
+    predictions = predict_todays_games(prediction_date)
     return predictions
 
 
@@ -367,6 +367,9 @@ if __name__ == "__main__":
     parser.add_argument('--today-only',    action='store_true',
                         help="Only fetch/compute what today's games need; "
                              "skips history backfill and retraining")
+    parser.add_argument('--date',          type=date.fromisoformat, default=None,
+                        help='With --predict-only: predict this date (YYYY-MM-DD) instead '
+                             'of today. A future date is a non-official preview.')
     parser.add_argument('--grade',         action='store_true',
                         help='Fetch finished results and grade official forecasts; '
                              'no predicting or retraining')
@@ -375,8 +378,14 @@ if __name__ == "__main__":
     if args.grade:
         run_grade()
     elif args.predict_only:
-        run_step("Check previous games are final", step_check_previous_games_final)
-        predictions = step_predict()
+        if args.date and args.date > date.today():
+            # Teams' previous games may be tonight's, which can't be final yet
+            log.info(f"Preview for {args.date}: skipping the previous-games-final check")
+        elif args.date and args.date < date.today():
+            parser.error("--date in the past: use misc/backfill_predictions.py")
+        else:
+            run_step("Check previous games are final", step_check_previous_games_final)
+        predictions = step_predict(args.date)
         step_tweet(predictions, dry_run=not args.post_twitter)
     else:
         run_pipeline(

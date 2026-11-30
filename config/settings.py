@@ -19,3 +19,8 @@ NBA_API_DELAY = 1.65  # seconds between requests (be respectful)
 CURRENT_SEASON = "2026-27"
 _CURRENT_SEASON_START_YEAR = int(CURRENT_SEASON.split("-")[0])
 PREVIOUS_SEASON = f"{_CURRENT_SEASON_START_YEAR - 1}-{str(_CURRENT_SEASON_START_YEAR)[-2:]}"
+
+# Minutes after the scheduled tip-off that a forecast can still become official.
+# NBA games rarely tip on time (usually 5-10 minutes late). Used by model/predict.py
+# (official lock) and web/scripts/export_data.py (timing check).
+TIP_GRACE_MINUTES = 7

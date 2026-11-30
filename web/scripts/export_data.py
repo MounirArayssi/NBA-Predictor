@@ -49,6 +49,7 @@ from sqlalchemy import text
 
 from data.storage.db import engine  # creates an engine only; no writes on import
 from analytics import metrics as AM
+from config.settings import TIP_GRACE_MINUTES
 
 ET = ZoneInfo("America/New_York")
 SRC_DATA = os.path.join(WEB, "src", "data")
@@ -253,6 +254,8 @@ def main():
             at = pd.Timestamp(r.predicted_at).tz_localize("UTC")
             if at < pd.Timestamp(tip):
                 return "verified", "Saved before scheduled tip-off"
+            if at < pd.Timestamp(tip) + pd.Timedelta(minutes=TIP_GRACE_MINUTES):
+                return "verified", f"Saved within {TIP_GRACE_MINUTES} minutes after the scheduled tip-off"
             return "after_tip", "Saved at or after tip-off"
 
         ver = [verification(r) for r in issued.itertuples()]
@@ -654,6 +657,7 @@ def main():
                       for r in coverage.itertuples() if int(r.games) > 0],
             counts=dict(game_pages=len(game_pages), forecasts=len(fc_rows)),
             seasons=sorted({r["s"] for r in fc_rows}),
+            tip_grace_minutes=TIP_GRACE_MINUTES,
             excluded_bad_orientation=n_bad_orientation,
             warnings=WARNINGS,
         )

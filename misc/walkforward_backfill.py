@@ -156,12 +156,13 @@ def run_season(season, df, log):
         if not games:
             continue
         preds = []
+        skips = []
         with contextlib.redirect_stdout(io.StringIO()):
             injury_report = get_injury_report(d)
             for g in games:
                 try:
                     pred = P.predict_single_game(
-                        g, model_home, model_away, injury_report, {},
+                        g, model_home, model_away, injury_report,
                         model_margin=model_margin, calibration_model=calib)
                 except Exception as e:
                     pred = None
@@ -172,7 +173,9 @@ def run_season(season, df, log):
                     preds.append(pred)
                 else:
                     skipped += 1
-                    log(f"  skip {d} {g['away_team']}@{g['home_team']}: {err}")
+                    skips.append(f"  skip {d} {g['away_team']}@{g['home_team']}: {err}")
+        for msg in skips:   # logged outside the stdout redirect so they're visible
+            log(msg)
         save_and_grade(preds, train_through)
         made += len(preds)
         if i % 10 == 0:

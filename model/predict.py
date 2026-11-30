@@ -112,14 +112,19 @@ def load_calibration_model():
             return pickle.load(f)
     return None
 
-def save_predictions(predictions, is_backfill=False):
+from config.settings import TIP_GRACE_MINUTES
+
+
+def save_predictions(predictions, is_backfill=False, is_preview=False):
     """
     Save every prediction snapshot to the database.
 
     Official prediction rule:
+    - is_preview=True (a future date): never official.
     - First prediction for a game/model_version on game day becomes official.
-    - A later prediction within 1 hour before tipoff can replace the previous official one.
-    - Predictions after tipoff are never official.
+    - A later prediction from 1 hour before tipoff until TIP_GRACE_MINUTES after the
+      scheduled tipoff can replace the previous official one.
+    - Predictions later than that are never official.
     - When is_backfill=True all predictions are marked official regardless of tipoff time.
     - CSV logging is kept as a backup/debug log.
     """
@@ -196,18 +201,25 @@ def save_predictions(predictions, is_backfill=False):
             is_within_lock_window = False
 
             if tipoff:
-                is_before_tipoff = now_utc < tipoff
+                # Games tip a few minutes after the scheduled time, so a forecast up
+                # to TIP_GRACE_MINUTES past it still counts as pre-game.
+                lock_end = tipoff + timedelta(minutes=TIP_GRACE_MINUTES)
+                is_before_tipoff = now_utc < lock_end
                 is_within_lock_window = (
                     tipoff - timedelta(hours=1)
                     <= now_utc
-                    < tipoff
+                    < lock_end
                 )
 
             is_official = False
             lock_reason = "snapshot_only"
             prediction_type = "debug"
 
-            if is_backfill:
+            if is_preview:
+                # Future date: a look ahead only; the game-day run makes the official one
+                lock_reason = "future_preview"
+                prediction_type = "preview"
+            elif is_backfill:
                 # Backfill: mark as official pre-game simulation unless one already exists
                 if existing_official is None:
                     is_official = True
@@ -1340,9 +1352,19 @@ def calibrate_final_score(game, row_dict, home_pred, away_pred, home_pred_team, 
 
 
 def predict_todays_games(prediction_date=None):
-    """Main prediction workflow. Pass prediction_date (date obj) to backfill a past date."""
-    is_backfill = prediction_date is not None
+    """
+    Main prediction workflow. prediction_date (date obj, default today):
+    - past: backfill with that day's archived injury report, marked official.
+    - future: preview with the latest injury report, never official; the
+      game-day run makes the official forecast.
+    """
+    today = date.today()
+    is_backfill = prediction_date is not None and prediction_date < today
+    is_preview = prediction_date is not None and prediction_date > today
     print_header(prediction_date)
+    if is_preview:
+        print("Preview for a future date: saved as non-official snapshots. Inputs are as of "
+              "today, so games played before that date are not counted yet.\n")
 
     model_home, model_away, model_margin = load_models()
     calibration_model = load_calibration_model()
@@ -1376,7 +1398,7 @@ def predict_todays_games(prediction_date=None):
             print_prediction(prediction, game, injury_report)
 
     print_footer(len(predictions))
-    save_predictions(predictions, is_backfill=is_backfill)
+    save_predictions(predictions, is_backfill=is_backfill, is_preview=is_preview)
     return predictions
 
 
